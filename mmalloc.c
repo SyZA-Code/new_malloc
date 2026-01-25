@@ -83,6 +83,17 @@ block_data *request_space(block_data *last, size_t size) {
     }
     return block;
 }
+
+void split_block_data(block_data *block, size_t size) {
+    if (block->size > size + META_SIZE + 4) {
+        block_data *split_block = (block_data *)((char *)block + size + META_SIZE);
+        split_block->size = block->size - size - META_SIZE;
+        split_block->next = block->next;
+        split_block->free = 1;
+        block->size = size;
+        block->next = split_block;
+    }
+}
 int main() {
     printf("Requesting 10 integers...\n");
     int *arr = (int*)my_malloc(10 * sizeof(int));
