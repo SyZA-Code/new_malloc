@@ -9,29 +9,34 @@
 
 void *global_base_pointer = NULL;
 
+/**returns null upon failure like real malloc */
 void *my_malloc(size_t size) {
     if (size == 0) {
         return NULL;
     }
-    
-    size_t total_size_to_ask = size+ META_SIZE;
-
-    void *requested_block = mmap(NULL, total_size_to_ask,
-         PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS,
-          -1, 0);
-
-
-    
-    if (requested_block == MAP_FAILED) {
-        return NULL;
+    block_data *block;
+    if (global_base_pointer == NULL) {
+        block = request_space(NULL, size);
+        global_base_pointer = block;
+    } else {
+        block_data *last = global_base_pointer;
+        block = find_free_block(&last, size);
+        if (!block) {
+            block = request_space(last, size);
+            if (!block) {
+                return NULL; /* failure */
+            }
+        }
+        else {
+            block->free = 0;
+        }
     }
 
-    block_data *data_header = (block_data *)requested_block;
-    data_header->size = size;
-    data_header->next = NULL;
-    data_header->free = 0;
+    return (void *)(block + 1);
 
-    return (void *)(data_header + 1);
+
+    
+    
 
 
 }
@@ -43,12 +48,7 @@ void my_free(void *ptr) {
     block_data *header = (block_data *)ptr - 1;
 
 
-    // Calculate total size to unmap (header + data)
-    size_t total_size_to_unmap = header->size + META_SIZE;
-
-    if (munmap(header, total_size_to_unmap) == -1) {
-        perror("munmap");
-    }
+    header->free = 1;
 }
 
 block_data *find_free_block(block_data **last, size_t size) {
@@ -72,6 +72,16 @@ block_data *request_space(block_data *last, size_t size) {
          PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS,
           -1, 0);
 
+    
+
+    block->size = size;
+    block->next = NULL;
+    block->free = 0;
+
+    if (last) {
+        last->next = block;
+    }
+    return block;
 }
 int main() {
     printf("Requesting 10 integers...\n");
