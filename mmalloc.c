@@ -49,6 +49,7 @@ void my_free(void *ptr) {
 
 
     header->free = 1;
+    coalesce(header);
 }
 
 block_data *find_free_block(block_data **last, size_t size) {
@@ -57,6 +58,7 @@ block_data *find_free_block(block_data **last, size_t size) {
     while (current != NULL) {
 
         if (current->free && current->size >= size) {
+            split_block_data(current, size);
             return current;
         }
         *last = current;
@@ -93,6 +95,35 @@ void split_block_data(block_data *block, size_t size) {
         block->size = size;
         block->next = split_block;
     }
+}
+
+void coalesce(block_data *block) {
+    block_data *curr = global_base_pointer;
+    while (curr && curr->next) {
+        if (curr->free && curr->next->free) {
+            // merge the next block
+            curr->size += curr->next->size + META_SIZE;
+            // remove the next block
+            curr->next = curr->next->next;
+        }
+        else {
+            curr = curr->next;
+        }
+    }
+
+}
+
+void *my_calloc(size_t num, size_t size) {
+    size_t  total_size = num * size; //total size to calloc
+
+    if (size != 0 && (total_size / size) != num) {
+        return NULL;
+    }
+    void *ptr = my_malloc(total_size); // malloc the memory
+    if (ptr) {
+        memset(ptr, 0, total_size); // set the memory to 0
+    }
+    return ptr;
 }
 int main() {
     printf("Requesting 10 integers...\n");
