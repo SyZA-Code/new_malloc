@@ -6,6 +6,7 @@
 #include "newmalloc.h"
 #include <stdio.h>
 #define META_SIZE sizeof(block_data)
+#define MAGIC_NUM 0x0000DECAF
 
 void *global_base_pointer = NULL;
 
@@ -32,6 +33,7 @@ void *my_malloc(size_t size) {
         }
     }
 
+
     return (void *)(block + 1);
 
 
@@ -47,7 +49,10 @@ void my_free(void *ptr) {
     }
     block_data *header = (block_data *)ptr - 1;
 
-
+    if (header->magic_num != MAGIC_NUM) {
+        printf("Heap is corrupted\n");
+        return;
+    }
     header->free = 1;
     coalesce(header);
 }
@@ -79,6 +84,7 @@ block_data *request_space(block_data *last, size_t size) {
     block->size = size;
     block->next = NULL;
     block->free = 0;
+    block->magic_num = MAGIC_NUM; // canary number  for checking if heap is corrupted
 
     if (last) {
         last->next = block;
